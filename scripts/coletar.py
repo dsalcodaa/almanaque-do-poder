@@ -114,22 +114,37 @@ def ler(nome: str, padrao=None):
 
 # ------------------------------------------------- classificação de normas
 
+# A ementa chega sem acento e sem pontuação. O padrão exige o verbo, para "título de eleitor",
+# "cidadania" ou "programa denominado" não contarem como homenagem.
+LUGAR = (r"(rua|ruas|alameda|avenida|praca|parques?|escola|ponte|rodovia|ginasio|hospital|centro|unidade|travessa|quadra|predio|estadio"
+         r"|complexo|logradouros?|ceti|creche|posto|bairro|vias?|espacos?|orla|beco|terminal|arena|auditorio|plenario|sala|viaduto|emef)\b")
+MUDANCA = (r"(altera(?! (a )?denominacao .{0,40}\b" + LUGAR + r")|acrescent|modifica|revoga|retifica|adiciona|regulamenta|suprime|prorroga"
+           r"|da nova redacao|inclui (o |os |a |as )?(art|par|inc|disp))")
 CATEGORIAS = [
-    ("Título honorífico", r"titulo|cidada|cidadao|honorari|benemerit"),
     ("Utilidade pública", r"utilidade publica"),
-    ("Honraria", r"medalha|comenda|diploma|mocao de aplauso|ordem do merito|honra ao merito"),
-    ("Denominação", r"\bdenomina|da nome|confere o nome|nome de "),
-    ("Data comemorativa", r"institui o dia|institui a semana|institui o mes|dia municipal|dia estadual|semana municipal|semana estadual|mes municipal|mes estadual|calendario oficial|data comemorativa|inclui no calendario"),
+    ("Título honorífico", r"(conced|confer|outorg)\w*.{0,80}(titulo de|titulo honor|titulo capital|cidada[o ]|honorari[ao]\b|benemerit)"
+                          r"|(institui|declara|reconhece|denomina)\w*.{0,90}\bcapital (estadual|amazonense|honoraria)"
+                          r"|\btitulo(s)? (de |honorifico de )?(cidada|honorific)|concessao do titulo de cidada"),
+    ("Honraria", r"(conced|concess|confer|outorg|institu|cria)\w*.{0,60}\b(medalha|comenda|diploma (de |do )?(honra|merito|reconhec)|mocao de aplauso|ordem do merito|honra ao merito)"),
+    ("Data comemorativa", r"(institu|inclu|cria|insere|estabelece)\w*(?:(?! (que|obrigatoriedade|programa|politica|campanha|diretrizes)\b).){0,60}? (o|a|do|da|os|as|de|como) (dia|semana|mes|data comemorativa)\b"
+                          r"|^(fica )?(institu|inclu|cria|insere)\w* (o |a )?(dia|semana|mes)\b|^institu\w* \d+ de \w+ (dia|semana)\b|^(dispoe sobre )?(o |a )?(dia|semana|mes) (municipal|estadual|e a semana)"
+                          r"|(institu|inclu|inser|cria|integra)\w*.{0,160}calendario (oficial|turistico|cultural|de eventos|estadual|municipal)"
+                          r"|^(institui|cria) (o |a )?(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b"),
+    ("Denominação", r"^(fica |ficam |cria e )?(denomina|nomeia|confere o nome|atribui (o )?nome|da (o )?nome|da (a )?denominacao)"
+                    r"|^(da|dao) (ao|a|aos|as) .{0,160}\bnome\b"
+                    r"|^(que )?(dispoe|altera|muda)\b.{0,60}denominacao .{0,60}\b" + LUGAR +
+                    r"|\bdenomina(do|da|r|ndo)?\b.{0,80}\b" + LUGAR),
 ]
+OUTRAS = "Políticas públicas e outros"
 HOMENAGENS = {"Título honorífico", "Utilidade pública", "Honraria", "Denominação", "Data comemorativa"}
 
 
 def categoria(ementa: str) -> str:
-    t = sem_acento(ementa)
-    for nome, padrao in CATEGORIAS:
-        if re.search(padrao, t):
-            return nome
-    return "Políticas públicas e outros"
+    t = re.sub(r"[\W_]+", " ", sem_acento((ementa or "").replace(chr(0xAD), ""))).strip()  # 0xAD: hífen invisível do SAPL
+    # Lei que só muda ou revoga outra, ou que proíbe homenagem, não é homenagem nova
+    if re.match(MUDANCA, t) or re.match(r"(dispoe sobre a )?(proib|veda)|institui a obrigatoriedade", t):
+        return OUTRAS
+    return next((nome for nome, padrao in CATEGORIAS if re.search(padrao, t)), OUTRAS)
 
 
 # ----------------------------------------------------------------- SAPL
